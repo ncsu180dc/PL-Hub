@@ -5,5 +5,5 @@
 // where data is saved only in this browser.
 window.CD_CONFIG = {
   API_URL: "",
-  ORG_NAME: "180 Degrees Consulting · NC State",
+  ORG_NAME: "NC State",
 };

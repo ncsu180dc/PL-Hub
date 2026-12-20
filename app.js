@@ -255,10 +255,10 @@
   // ---------- landing & login ----------
   function landingView() {
     return `<div class="landing stack">
-      <div><h1>Welcome</h1><p class="muted">Sprint goals, weekly check-ins, mid-cycle evaluations, final presentations, and attendance for every ${esc(state.boot.settings.cycleName || "")} project team, in one place.</p></div>
+      <div class="landing-head"><div class="slot-label">${esc(state.boot.settings.cycleName || "")}</div><h1>Sign in</h1></div>
       <div class="grid g2">
-        <div class="card role-card" data-action="go-pl-login"><h2>I'm a Project Leader</h2><p class="muted">Set up your team or log in with your team PIN to update your dashboard.</p><span class="btn primary">Continue</span></div>
-        <div class="card role-card" data-action="go-admin-login"><h2>I'm a Consulting Director</h2><p class="muted">Review all 8 project teams and 2 Discovery Consultant teams.</p><span class="btn">CD login</span></div>
+        <div class="card role-card" data-action="go-pl-login"><h2>Project Leader</h2><span class="btn primary">Continue</span></div>
+        <div class="card role-card" data-action="go-admin-login"><h2>Consulting Director</h2><span class="btn">Continue</span></div>
       </div>
     </div>`;
   }
@@ -272,17 +272,16 @@
     if (t && !t.claimed) {
       const disc = slotOf(t.id).discovery;
       form = `<form data-form="claim">
-        <p class="muted small">This team hasn't been set up yet. You'll create a PIN that you and any co-PL use to log in.</p>
         <div class="grid g2">
           <div class="field"><label>Your name</label><input type="text" name="by" required autocomplete="name"></div>
           <div class="field"><label>Co-project leader <span class="muted">(optional)</span></label><input type="text" name="copl"></div>
-          <div class="field"><label>Team name</label><input type="text" name="teamName" required placeholder="${disc ? "e.g. Discovery Team Alpha" : "e.g. Team SolarPack"}"></div>
-          <div class="field"><label>Client</label><input type="text" name="client" placeholder="${disc ? "e.g. DCP practice case" : "e.g. SolarPack"}"></div>
-          <div class="field"><label>Create a team PIN</label><input type="password" name="pin" inputmode="numeric" pattern="\\d{4,8}" required placeholder="4–8 digits"><div class="hint">Share it only with your co-PL. CDs can reset it.</div></div>
+          <div class="field"><label>Team name</label><input type="text" name="teamName" required ></div>
+          <div class="field"><label>Client</label><input type="text" name="client" ></div>
+          <div class="field"><label>Create a team PIN</label><input type="password" name="pin" inputmode="numeric" pattern="\\d{4,8}" required placeholder="4–8 digits"></div>
           <div class="field"><label>Confirm PIN</label><input type="password" name="pin2" inputmode="numeric" pattern="\\d{4,8}" required></div>
         </div>
-        <div class="field"><label>Team members <span class="muted">(one per line, optional now)</span></label><textarea name="members" placeholder="Jane Doe&#10;John Smith"></textarea><div class="hint">${disc ? "Members of Discovery teams are added as DCPs." : "Add DCPs later from the Team tab and set their role to DCP."}</div></div>
-        <button class="btn primary" type="submit">Create team dashboard</button>
+        <div class="field"><label>Team members <span class="muted">(one per line)</span></label><textarea name="members" ></textarea></div>
+        <button class="btn primary" type="submit">Create team</button>
       </form>`;
     } else if (t) {
       form = `<form data-form="pl-login">
@@ -291,7 +290,6 @@
           <div class="field"><label>Team PIN</label><input type="password" name="pin" inputmode="numeric" required></div>
         </div>
         <button class="btn primary" type="submit">Open dashboard</button>
-        <p class="hint">Forgot the PIN? Ask a Consulting Director to reset it.</p>
       </form>`;
     }
     return `<div class="landing"><div class="card">
@@ -309,7 +307,7 @@
           <div class="field"><label>Your name</label><input type="text" name="name" required autocomplete="name"></div>
           <div class="field"><label>CD passcode</label><input type="password" name="passcode" required></div>
         </div>
-        ${Store.mode === "local" ? `<p class="hint">Demo mode passcode: <code>${esc(Store.DEMO_ADMIN_PASSCODE)}</code></p>` : ""}
+        ${Store.mode === "local" ? `<p class="hint">Demo passcode: <code>${esc(Store.DEMO_ADMIN_PASSCODE)}</code></p>` : ""}
         <button class="btn primary" type="submit">Log in</button>
       </form>
     </div></div>`;
@@ -351,12 +349,12 @@
     const lastEdit = Object.values(meta).sort((a, b) => (b.at || "").localeCompare(a.at || ""))[0];
     const stat = (v, l, bar) => `<div class="card stat"><div class="v">${v}</div><div class="l">${l}</div>${bar != null ? `<div class="bar"><span style="width:${Math.round(bar * 100)}%"></span></div>` : ""}</div>`;
     const todo = [];
-    if (!h.people.length) todo.push(["team", "Add your consultants on the Team tab"]);
-    if (!h.deliv) todo.push(["team", "List your client deliverables"]);
-    if (!h.goals) todo.push(["sprints", "Set goals for your first sprint"]);
+    if (!h.people.length) todo.push(["team", "Add team members"]);
+    if (!h.deliv) todo.push(["team", "Add client deliverables"]);
+    if (!h.goals) todo.push(["sprints", "Set sprint goals"]);
     if (h.wk && (!h.last || weekOf(h.last.date) < h.wk)) todo.push(["checkins", `Submit your week ${h.wk} check-in`]);
-    if (!h.att.sessions) todo.push(["attendance", "Start taking attendance at team meetings"]);
-    if (!h.mcSubmitted) todo.push(["midcycle", "Complete mid-cycle evaluations when the CDs open them"]);
+    if (!h.att.sessions) todo.push(["attendance", "Take attendance"]);
+    if (!h.mcSubmitted) todo.push(["midcycle", "Submit mid-cycle evaluations"]);
     if (!h.final.date) todo.push(["final", "Schedule your final presentation"]);
     return `<div class="stack">
       <div class="grid g4">
@@ -370,7 +368,7 @@
         ${stat(h.people.length, "Team members")}
       </div>
       <div class="grid g2">
-        <div class="card"><h3>Next steps</h3>${todo.length ? `<ul>${todo.map(([t, l]) => `<li><a href="#" data-action="tab" data-tab="${t}">${esc(l)}</a></li>`).join("")}</ul>` : `<p class="muted">You're all caught up.</p>`}</div>
+        <div class="card"><h3>Next steps</h3>${todo.length ? `<ul>${todo.map(([t, l]) => `<li><a href="#" data-action="tab" data-tab="${t}">${esc(l)}</a></li>`).join("")}</ul>` : `<p class="muted">Nothing due.</p>`}</div>
         <div class="card"><h3>Flags</h3>${h.flags.length ? `<ul>${h.flags.map((f) => `<li class="flag">${esc(f)}</li>`).join("")}</ul>` : `<p class="muted">No flags.</p>`}
           ${lastEdit ? `<p class="hint">Last updated ${esc(fmtWhen(lastEdit.at))}${lastEdit.by ? " by " + esc(lastEdit.by) : ""}</p>` : ""}</div>
       </div>
@@ -391,7 +389,7 @@
         <div class="grid g3">
           <div class="field"><label>Team name</label><input type="text" name="teamName" value="${esc(p.teamName)}" required></div>
           <div class="field"><label>Client</label><input type="text" name="client" value="${esc(p.client)}"></div>
-          <div class="field"><label>Project leader(s)</label><input type="text" name="pls" value="${esc((p.pls || []).join(", "))}"><div class="hint">Separate names with commas.</div></div>
+          <div class="field"><label>Project leader(s)</label><input type="text" name="pls" value="${esc((p.pls || []).join(", "))}"></div>
           <div class="field"><label>Weekly team meeting</label><input type="text" name="teamMeeting" value="${esc(p.teamMeeting || "")}" placeholder="e.g. Tuesdays 6:45 PM"></div>
           <div class="field"><label>Weekly client meeting</label><input type="text" name="clientMeeting" value="${esc(p.clientMeeting || "")}" placeholder="e.g. Wednesdays 6:00 PM"></div>
           <div class="field"><label>Client contact</label><input type="text" name="clientContact" value="${esc(p.clientContact || "")}" placeholder="Name, email"></div>
@@ -416,7 +414,6 @@
           <input type="email" name="email" placeholder="Email (optional)" style="max-width:240px">
           <button class="btn primary" type="submit">Add member</button>
         </form>
-        <p class="hint">DCP = Discovery Consultant Program member.</p>
       </div>
 
       <div class="card">
@@ -443,10 +440,9 @@
   function adminTeamTools(c) {
     const t = state.boot.teams.find((x) => x.id === c.id) || {};
     return `<div class="card"><h3>CD tools</h3>
-      <p class="muted small">Team is ${t.claimed ? "set up with a PIN" : "not set up yet"}.</p>
       <form class="row" data-form="reset-pin"><input type="password" name="pin" inputmode="numeric" placeholder="New PIN (4–8 digits)" style="max-width:220px"><button class="btn" type="submit">Set new PIN</button>
-      <button class="btn" type="button" data-action="unclaim">Remove PIN (let a PL set up again)</button>
-      <button class="btn danger" type="button" data-action="clear-team">Erase all team data</button></form>
+      <button class="btn" type="button" data-action="unclaim">Remove PIN</button>
+      <button class="btn danger" type="button" data-action="clear-team">Erase team data</button></form>
     </div>`;
   }
 
@@ -494,7 +490,7 @@
             <button class="btn sm" type="submit" style="margin-top:.4rem">Save retro</button>
           </form>
         </div>`;
-      }).join("") : `<div class="empty">No sprints yet. Create your first one above.</div>`}
+      }).join("") : `<div class="empty">No sprints yet.</div>`}
     </div>`;
   }
 
@@ -514,20 +510,20 @@
         <div class="field"><label>Client meeting held?</label><select name="clientMet">${options(["Yes", "No", "Not scheduled this week"], e.clientMet || "Yes")}</select></div>
       </div>
       <div class="grid g3">
-        <div class="field"><label>Consultants</label><textarea name="consultants" placeholder="Engagement, who's doing well, who needs support">${esc(e.consultants || "")}</textarea></div>
-        <div class="field"><label>Client</label><textarea name="client" placeholder="Meetings, responsiveness, feedback">${esc(e.client || "")}</textarea></div>
-        <div class="field"><label>Deliverables</label><textarea name="deliverables" placeholder="Progress against timeline">${esc(e.deliverables || "")}</textarea></div>
+        <div class="field"><label>Consultants</label><textarea name="consultants" >${esc(e.consultants || "")}</textarea></div>
+        <div class="field"><label>Client</label><textarea name="client" >${esc(e.client || "")}</textarea></div>
+        <div class="field"><label>Deliverables</label><textarea name="deliverables" >${esc(e.deliverables || "")}</textarea></div>
       </div>
       <div class="grid g2">
         <div class="field"><label>Blockers / help needed from CDs</label><textarea name="blockers">${esc(e.blockers || "")}</textarea></div>
         <div class="field"><label>Goals for next week</label><textarea name="nextWeek">${esc(e.nextWeek || "")}</textarea></div>
       </div>
-      ${people.length ? `<h4>Consultant ratings this week <span class="muted small">(5 = outstanding, 3 = misses expectations, 1 = serious issue)</span></h4>
+      ${people.length ? `<h4>Consultant ratings <span class="muted small">1–5</span></h4>
       <div class="table-wrap"><table><thead><tr><th>Consultant</th>${WEEKLY_RATINGS.map(([, l]) => `<th>${l}</th>`).join("")}<th>Note</th></tr></thead><tbody>
         ${people.map((x) => { const r = (e.ratings || {})[x.id] || {}; return `<tr><td><b>${esc(x.name)}</b><div class="muted small">${esc(x.role)}</div></td>
           ${WEEKLY_RATINGS.map(([k]) => `<td>${choice(`r.${x.id}.${k}`, r[k])}</td>`).join("")}
-          <td><input type="text" name="r.${x.id}.note" value="${esc(r.note || "")}" placeholder="2–3 sentences"></td></tr>`; }).join("")}
-      </tbody></table></div>` : `<p class="hint">Add team members on the Team tab to rate them here.</p>`}
+          <td><input type="text" name="r.${x.id}.note" value="${esc(r.note || "")}" ></td></tr>`; }).join("")}
+      </tbody></table></div>` : ""}
       <div class="field" style="margin-top:.8rem"><label>Other notes</label><textarea name="notes">${esc(e.notes || "")}</textarea></div>
       <button class="btn primary" type="submit">${existing ? "Save changes" : "Submit check-in"}</button>
     </form>`;
@@ -551,7 +547,7 @@
     const editing = state.ui.checkinEdit;
     const formOpen = state.ui.checkinNew || editing;
     return `<div class="stack">
-      ${formOpen ? checkinForm(c, editing ? list.find((x) => x.id === editing) : null) : `<div class="row"><button class="btn primary" data-action="checkin-new">+ New weekly check-in</button>${weeksSoFar() ? `<span class="muted small">This is week ${weeksSoFar()} of the cycle.</span>` : ""}</div>`}
+      ${formOpen ? checkinForm(c, editing ? list.find((x) => x.id === editing) : null) : `<div class="row"><button class="btn primary" data-action="checkin-new">+ New weekly check-in</button></div>`}
       ${list.length ? list.map((ck) => `<div class="card">
         <div class="row between">
           <div class="row"><h3 style="margin:0">Week ${esc(ck.week || weekOf(ck.date) || "?")}</h3><span class="muted">${fmtDate(ck.date)}</span>${statusPill(ck.status)}
@@ -561,7 +557,7 @@
         ${checkinBody(c, ck)}
         <div class="entry" style="margin-top:.7rem">
           <div class="slot-label">CD note</div>
-          ${c.admin ? `<form data-form="cdnote" data-id="${ck.id}"><textarea name="cdNote" placeholder="Feedback or follow-ups for the PL (visible to them)">${esc(ck.cdNote || "")}</textarea><button class="btn sm" type="submit" style="margin-top:.4rem">Save CD note</button></form>`
+          ${c.admin ? `<form data-form="cdnote" data-id="${ck.id}"><textarea name="cdNote" >${esc(ck.cdNote || "")}</textarea><button class="btn sm" type="submit" style="margin-top:.4rem">Save CD note</button></form>`
             : `<div class="body">${ck.cdNote ? esc(ck.cdNote) : `<span class="muted">No note from the CDs yet.</span>`}</div>`}
         </div>
       </div>`).join("") : `<div class="empty">No check-ins yet.</div>`}
@@ -579,15 +575,14 @@
         <div class="grid g4">
           <div class="field"><label>Date</label><input type="date" name="date" value="${todayISO()}" required></div>
           <div class="field"><label>Type</label><select name="type">${options(SESSION_TYPES, "Team meeting")}</select></div>
-          <div class="field"><label>Title <span class="muted">(optional)</span></label><input type="text" name="title" placeholder="e.g. Week 3 team meeting"></div>
-          <div class="field"><label>&nbsp;</label><label class="small" style="font-weight:500"><input type="checkbox" name="allPresent" checked> Mark everyone present to start</label></div>
+          <div class="field"><label>Title</label><input type="text" name="title" ></div>
+          <div class="field"><label>&nbsp;</label><label class="small" style="font-weight:500"><input type="checkbox" name="allPresent" checked> Mark all present</label></div>
         </div>
         <button class="btn primary" type="submit">Add session</button>
       </form>
       <div class="card">
         <div class="row between"><h3>Attendance</h3><div class="row small">${Object.entries(MARK_LABEL).map(([k, l]) => `<span><button class="mark ${k}" tabindex="-1" type="button">${k}</button> ${l}</span>`).join("")}</div></div>
-        <p class="hint">Click a cell to cycle Present → Late → Excused → Absent → blank. Changes save automatically. Excused absences don't count against the rate.</p>
-        ${!people.length ? `<div class="empty">Add team members on the Team tab first.</div>` : !sessions.length ? `<div class="empty">No sessions yet.</div>` :
+        ${!people.length ? `<div class="empty">No team members yet.</div>` : !sessions.length ? `<div class="empty">No sessions yet.</div>` :
         `<div class="table-wrap"><table><thead><tr><th>Member</th><th class="num">Rate</th>${sessions.map((s) => `<th class="num" title="${esc(s.title || s.type)}">${fmtDate(s.date).replace(/, \d{4}$/, "")}<div class="small" style="text-transform:none;font-weight:500">${esc(s.type.replace(" meeting", ""))}</div><button class="btn sm ghost danger" data-action="session-del" data-id="${s.id}" title="Delete session">✕</button></th>`).join("")}</tr></thead><tbody>
           ${st.people.map((x) => `<tr><td><b>${esc(x.name)}</b><div class="muted small">${esc(x.role)} · P${x.counts.P} L${x.counts.L} E${x.counts.E} A${x.counts.A}</div></td><td class="num">${pctPill(x.rate)}</td>
             ${sessions.map((s) => { const m = (s.marks || {})[x.id] || ""; return `<td class="num"><button class="mark ${m}" data-action="mark" data-session="${s.id}" data-person="${x.id}" title="${esc(MARK_LABEL[m] || "Not marked")}">${m || "·"}</button></td>`; }).join("")}</tr>`).join("")}
@@ -603,8 +598,8 @@
     const people = roster(c);
     return `<form class="stack" data-form="midcycle">
       <div class="card">
-        <div class="row between"><h3>Mid-cycle consultant benchmarks</h3>${mc.submittedAt ? `<span class="pill good">Submitted ${esc(fmtWhen(mc.submittedAt))}</span>` : `<span class="pill warn">Not submitted</span>`}</div>
-        <p class="muted small">Scale: 1 = no invitation back, 3 = bare minimum, 5 = outstanding consultant. "Contributes to deliverables" and "Timely assignment completion" are N/A for DCPs.</p>
+        <div class="row between"><h3>Mid-cycle benchmarks</h3>${mc.submittedAt ? `<span class="pill good">Submitted ${esc(fmtWhen(mc.submittedAt))}</span>` : `<span class="pill warn">Not submitted</span>`}</div>
+        <p class="muted small">1 = No invitation back · 3 = Bare minimum · 5 = Outstanding</p>
       </div>
       ${people.length ? people.map((x) => {
         const r = (mc.people || {})[x.id] || {};
@@ -615,7 +610,7 @@
           </tbody></table></div>
           <div class="field" style="margin-top:.6rem"><label>Comments</label><textarea name="m.${x.id}.comments">${esc(r.comments || "")}</textarea></div>
         </div>`;
-      }).join("") : `<div class="empty">Add team members on the Team tab first.</div>`}
+      }).join("") : `<div class="empty">No team members yet.</div>`}
       <div class="card"><h3>Team pulse</h3>
         ${MID_TEAM.map(([k, l]) => `<div class="row between" style="margin-bottom:.6rem"><span>${l}</span>${choice(`t.${k}`, (mc.team || {})[k])}</div>`).join("")}
         <div class="grid g3">
@@ -640,7 +635,6 @@
     return `<div class="stack">
       <form class="card" data-form="final">
         <div class="row between"><h3>Final presentation</h3>${statusPill(f.status || "Not started")}</div>
-        ${finalDate ? `<p class="muted small">Final presentations are scheduled for ${fmtDate(finalDate)}.</p>` : ""}
         <div class="grid g4">
           <div class="field"><label>Status</label><select name="status">${options(FINAL_STATUS, f.status || "Not started")}</select></div>
           <div class="field"><label>Date</label><input type="date" name="date" value="${esc(f.date || finalDate || "")}"></div>
@@ -651,12 +645,12 @@
           <div class="field" style="grid-column: span 2"><label>Deck link</label><input type="url" name="deckLink" value="${esc(f.deckLink || "")}" placeholder="https://"></div>
         </div>
         <div class="grid g2">
-          <div class="field"><label>Presenters</label>${people.length ? people.map((x) => `<label class="small" style="font-weight:500"><input type="checkbox" name="presenters[]" value="${x.id}" ${(f.presenters || []).includes(x.id) ? "checked" : ""}> ${esc(x.name)}</label>`).join("") : `<div class="hint">Add team members first.</div>`}</div>
-          <div class="field"><label>Deliverables covered</label>${deliv.length ? deliv.map((d) => `<label class="small" style="font-weight:500"><input type="checkbox" name="covered[]" value="${d.id}" ${(f.covered || []).includes(d.id) ? "checked" : ""}> ${esc(d.title)} ${statusPill(d.status || "Not started")}</label>`).join("") : `<div class="hint">List deliverables on the Team tab.</div>`}</div>
+          <div class="field"><label>Presenters</label>${people.length ? people.map((x) => `<label class="small" style="font-weight:500"><input type="checkbox" name="presenters[]" value="${x.id}" ${(f.presenters || []).includes(x.id) ? "checked" : ""}> ${esc(x.name)}</label>`).join("") : `<span class="muted">—</span>`}</div>
+          <div class="field"><label>Deliverables covered</label>${deliv.length ? deliv.map((d) => `<label class="small" style="font-weight:500"><input type="checkbox" name="covered[]" value="${d.id}" ${(f.covered || []).includes(d.id) ? "checked" : ""}> ${esc(d.title)} ${statusPill(d.status || "Not started")}</label>`).join("") : `<span class="muted">—</span>`}</div>
         </div>
         <div class="grid g2">
           <div class="field"><label>Client feedback</label><textarea name="clientFeedback">${esc(f.clientFeedback || "")}</textarea></div>
-          <div class="field"><label>PL reflection</label><textarea name="reflection" placeholder="What went well, what you'd change next cycle">${esc(f.reflection || "")}</textarea></div>
+          <div class="field"><label>PL reflection</label><textarea name="reflection" >${esc(f.reflection || "")}</textarea></div>
         </div>
         <button class="btn primary" type="submit">Save</button>
       </form>
@@ -677,11 +671,11 @@
   function tabCdNotes(c) {
     const notes = sec(c, "cdNotes", []).slice().sort((a, b) => (b.date || "").localeCompare(a.date || ""));
     return `<div class="stack">
-      ${c.admin ? `<form class="card" data-form="cdnote-add"><h3>Add feedback for this team</h3>
+      ${c.admin ? `<form class="card" data-form="cdnote-add"><h3>Add feedback</h3>
         <div class="grid g4"><div class="field"><label>Date</label><input type="date" name="date" value="${todayISO()}"></div></div>
         <div class="field"><label>Feedback / action items</label><textarea name="text" required></textarea></div>
         <label class="small" style="font-weight:500"><input type="checkbox" name="followUp"> Needs follow-up</label>
-        <button class="btn primary" type="submit" style="margin-top:.5rem">Add</button></form>` : `<p class="muted">Feedback and action items from the Consulting Directors.</p>`}
+        <button class="btn primary" type="submit" style="margin-top:.5rem">Add</button></form>` : ""}
       ${notes.length ? notes.map((n) => `<div class="card"><div class="row between"><div class="row"><b>${esc(n.by || "CD")}</b><span class="muted">${fmtDate(n.date)}</span>${n.followUp ? (n.resolved ? `<span class="pill good">Resolved</span>` : `<span class="pill warn">Follow-up</span>`) : ""}</div>
         ${c.admin ? `<div class="row">${n.followUp ? `<button class="btn sm" data-action="cdnote-toggle" data-id="${n.id}">${n.resolved ? "Reopen" : "Mark resolved"}</button>` : ""}<button class="btn sm danger" data-action="cdnote-del" data-id="${n.id}">Delete</button></div>` : ""}</div>
         <div class="body" style="white-space:pre-wrap;margin-top:.4rem">${esc(n.text)}</div></div>`).join("") : `<div class="empty">No feedback yet.</div>`}
@@ -699,10 +693,10 @@
     const flagged = H.filter((x) => x.t.claimed && x.h.flags.length).length;
     const wk = weeksSoFar();
     const thisWeek = wk ? H.filter((x) => x.h.last && weekOf(x.h.last.date) >= wk).length : null;
-    return `<div class="row between"><div><h1>CD overview</h1><div class="muted">${esc(state.boot.settings.cycleName || "")}${wk ? ` · Week ${wk}` : ""}</div></div></div>
+    return `<div class="row between"><div><h1>Overview</h1><div class="muted">${esc(state.boot.settings.cycleName || "")}${wk ? ` · Week ${wk}` : ""}</div></div></div>
       <div class="grid g4" style="margin-top:1rem">
         <div class="card stat"><div class="v">${setUp}/10</div><div class="l">Teams set up</div></div>
-        <div class="card stat"><div class="v">${thisWeek == null ? "—" : thisWeek + "/10"}</div><div class="l">${wk ? `Checked in for week ${wk}` : "Set the cycle start date in Settings to track weeks"}</div></div>
+        <div class="card stat"><div class="v">${thisWeek == null ? "—" : thisWeek + "/10"}</div><div class="l">${wk ? `Checked in for week ${wk}` : "Checked in this week"}</div></div>
         <div class="card stat"><div class="v">${pct(avg(H.map((x) => x.h.att.rate).filter((r) => r != null)))}</div><div class="l">Avg team attendance</div></div>
         <div class="card stat"><div class="v ${flagged ? "flag" : ""}">${flagged}</div><div class="l">Teams with flags</div></div>
       </div>
@@ -712,8 +706,8 @@
 
   function adminTeams(H) {
     const group = (disc) => H.filter((x) => slotOf(x.t.id).discovery === disc).map(({ t, h }) => `
-      <div class="card team-card" data-action="open-team" data-id="${t.id}">
-        <div class="row between"><span class="slot-label">${esc(slotOf(t.id).slot)}</span>${t.claimed ? (h.last ? statusPill(h.last.status) : `<span class="pill">No check-ins</span>`) : `<span class="pill">Not set up</span>`}</div>
+      ${!t.claimed ? `<div class="card team-card unclaimed" data-action="open-team" data-id="${t.id}"><div class="row between"><span class="slot-label">${esc(slotOf(t.id).slot)}</span><span class="pill">Not set up</span></div></div>` : `<div class="card team-card" data-action="open-team" data-id="${t.id}">
+        <div class="row between"><span class="slot-label">${esc(slotOf(t.id).slot)}</span>${h.last ? statusPill(h.last.status) : `<span class="pill">No check-ins</span>`}</div>
         <h3 style="margin-top:.3rem">${esc(teamTitle(t.id, h.p))}</h3>
         <div class="muted small">${h.p.client ? esc(h.p.client) + " · " : ""}PL: ${esc((h.p.pls || []).join(", ") || "—")}</div>
         <div class="kv">
@@ -724,8 +718,8 @@
           <span>Mid-cycle</span><span>${h.mcSubmitted ? `<span class="pill good">Submitted</span>` : h.people.length ? `${h.mcDone}/${h.people.length}` : "—"}</span>
           <span>Final</span><span>${statusPill(h.final.status || "Not started")}</span>
         </div>
-        ${t.claimed && h.flags.length ? `<ul class="small" style="margin:.6rem 0 0;padding-left:1.1rem">${h.flags.slice(0, 3).map((f) => `<li class="flag">${esc(f)}</li>`).join("")}${h.flags.length > 3 ? `<li class="muted">+${h.flags.length - 3} more</li>` : ""}</ul>` : ""}
-      </div>`).join("");
+        ${h.flags.length ? `<ul class="small" style="margin:.6rem 0 0;padding-left:1.1rem">${h.flags.slice(0, 3).map((f) => `<li class="flag">${esc(f)}</li>`).join("")}${h.flags.length > 3 ? `<li class="muted">+${h.flags.length - 3} more</li>` : ""}</ul>` : ""}
+      </div>`}`).join("");
     return `<h3>Project teams</h3><div class="grid gauto">${group(false)}</div>
       <h3 style="margin-top:1.4rem">Discovery Consultant teams</h3><div class="grid gauto">${group(true)}</div>`;
   }
@@ -736,7 +730,7 @@
     const weeks = Array.from({ length: maxWk }, (_, i) => i + 1);
     const feed = all.slice().sort((a, b) => (b.ck.date || "").localeCompare(a.ck.date || "")).slice(0, 30);
     return `<div class="stack">
-      <div class="card"><h3>Check-in grid</h3><p class="hint">Each cell is a team's status for that week. Click a team to open it.</p>
+      <div class="card"><h3>Check-in grid</h3>
         <div class="table-wrap"><table><thead><tr><th>Team</th>${weeks.map((w) => `<th class="num">W${w}</th>`).join("")}</tr></thead><tbody>
           ${H.map(({ t, h }) => `<tr><td><a href="#" data-action="open-team" data-id="${t.id}" data-tab="checkins">${esc(teamTitle(t.id, h.p))}</a></td>
             ${weeks.map((w) => { const ck = all.find((x) => x.t.id === t.id && x.wk === w); return `<td class="num">${ck ? `<span class="pill ${{ "On track": "good", "At risk": "warn", "Off track": "bad" }[ck.ck.status] || ""}" title="${esc(ck.ck.status || "Submitted")}">${{ "On track": "✓", "At risk": "!", "Off track": "✕" }[ck.ck.status] || "•"}</span>` : `<span class="muted">·</span>`}</td>`; }).join("")}</tr>`).join("")}
@@ -770,7 +764,7 @@
         ${H.map(({ t, h }) => { const m = t.sections.midcycle || {}; const tm = m.team || {}; return `<tr><td><a href="#" data-action="open-team" data-id="${t.id}" data-tab="midcycle">${esc(teamTitle(t.id, h.p))}</a></td><td>${m.submittedAt ? `<span class="pill good">Submitted</span>` : `<span class="pill warn">Pending</span>`}</td>
           ${MID_TEAM.map(([k]) => `<td class="num">${tm[k] ? ratePill(+tm[k]) : "—"}</td>`).join("")}<td class="small">${esc(tm.concerns || "")}</td><td class="small">${esc(tm.support || "")}</td></tr>`; }).join("")}
       </tbody></table></div></div>
-      <div class="card"><h3>All consultants</h3><p class="hint">Sorted lowest average first so you can see who needs attention.</p>
+      <div class="card"><h3>All consultants</h3>
         <div class="table-wrap"><table><thead><tr><th>Name</th><th>Team</th>${MID_CRITERIA.map(([k, l]) => `<th class="num" title="${esc(l)}">${esc({ overall: "Overall", slack: "Slack", speaks: "Speaks up", contributes: "Contributes", insights: "Insights", timely: "Timely", reliable: "Reliable" }[k])}</th>`).join("")}<th class="num">Avg</th><th>Comments</th></tr></thead><tbody>
           ${rows.sort((a, b) => (a.a == null ? 99 : a.a) - (b.a == null ? 99 : b.a)).map(({ t, h, x, r, a }) => `<tr><td>${esc(x.name)} <span class="muted small">${esc(x.role)}</span></td><td>${esc(teamTitle(t.id, h.p))}</td>
             ${MID_CRITERIA.map(([k]) => `<td class="num">${x.role === "DCP" && DCP_NA.includes(k) ? `<span class="muted">N/A</span>` : r[k] ? esc(r[k]) : "—"}</td>`).join("")}<td class="num">${ratePill(a)}</td><td class="small">${esc(r.comments || "")}</td></tr>`).join("") || `<tr><td colspan="11" class="muted">No consultants added yet.</td></tr>`}
@@ -791,16 +785,16 @@
       <form class="card" data-form="settings"><h3>Cycle settings</h3>
         <div class="grid g3">
           <div class="field"><label>Cycle name</label><input type="text" name="cycleName" value="${esc(s.cycleName || "")}"></div>
-          <div class="field"><label>Cycle start (week 1)</label><input type="date" name="cycleStart" value="${esc(s.cycleStart || "")}"><div class="hint">Used to number weeks and flag missing check-ins.</div></div>
+          <div class="field"><label>Cycle start (week 1)</label><input type="date" name="cycleStart" value="${esc(s.cycleStart || "")}"></div>
           <div class="field"><label>Final presentations date</label><input type="date" name="finalDate" value="${esc(s.finalDate || "")}"></div>
         </div>
         <button class="btn primary" type="submit">Save settings</button>
       </form>
-      <div class="card"><h3>Export</h3><p class="muted">Download everything for records or to archive the cycle before starting a new one.</p>
+      <div class="card"><h3>Export</h3>
         <div class="row"><button class="btn" data-action="export-csv" data-kind="checkins">Check-ins CSV</button><button class="btn" data-action="export-csv" data-kind="attendance">Attendance CSV</button>
         <button class="btn" data-action="export-csv" data-kind="midcycle">Mid-cycle CSV</button><button class="btn" data-action="export-csv" data-kind="sprints">Sprint goals CSV</button>
         <button class="btn" data-action="export-csv" data-kind="finals">Finals CSV</button><button class="btn" data-action="export-json">Full backup (JSON)</button></div></div>
-      <div class="card"><h3>Team access</h3><p class="muted small">Open a team and use CD tools on its Team & Deliverables tab to reset a PIN or clear its data for a new cycle.</p>
+      <div class="card"><h3>Team access</h3>
         <table><tbody>${state.admin.data.teams.map((t) => `<tr><td>${esc(slotOf(t.id).slot)}</td><td>${esc(teamTitle(t.id, profileOf(t.sections)))}</td><td>${t.claimed ? `<span class="pill good">Set up</span>` : `<span class="pill">Not set up</span>`}</td><td><a href="#" data-action="open-team" data-id="${t.id}" data-tab="team">Manage</a></td></tr>`).join("")}</tbody></table></div>
     </div>`;
   }
@@ -1116,10 +1110,10 @@
   // ---------- boot ----------
   async function boot() {
     $("#org-name").textContent = (window.CD_CONFIG && window.CD_CONFIG.ORG_NAME) || "";
-    if (Store.mode === "local") $("#banner").innerHTML = `<div class="demo">Demo mode: data is saved only in this browser. Connect the Google Sheet backend (see README) before sharing with project leaders.</div>`;
+    if (Store.mode === "local") $("#banner").innerHTML = `<div class="demo">Demo mode · data is saved in this browser only</div>`;
     render();
     const b = await guard(() => Store.call("bootstrap"));
-    if (!b) { $("#app").innerHTML = `<div class="card"><h2>Couldn't reach the dashboard server</h2><p class="muted">Check the API_URL in config.js and that the Apps Script web app is deployed with access set to "Anyone".</p><button class="btn" onclick="location.reload()">Try again</button></div>`; return; }
+    if (!b) { $("#app").innerHTML = `<div class="card"><h2>Couldn't reach the dashboard server</h2><p class="muted">Check API_URL in config.js.</p><button class="btn" onclick="location.reload()">Try again</button></div>`; return; }
     state.boot = b;
     // Restore a session after a page refresh.
     let s = {};

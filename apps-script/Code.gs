@@ -13,7 +13,7 @@
 const TEAM_SLOTS = [
   { id: 't1', slot: 'Team 1' }, { id: 't2', slot: 'Team 2' }, { id: 't3', slot: 'Team 3' },
   { id: 't4', slot: 'Team 4' }, { id: 't5', slot: 'Team 5' }, { id: 't6', slot: 'Team 6' },
-  { id: 't7', slot: 'Team 7' }, { id: 't8', slot: 'Team 8' },
+  { id: 't7', slot: 'Team 7' }, { id: 't8', slot: x'Team 8' },
   { id: 'd1', slot: 'Discovery Team 1' }, { id: 'd2', slot: 'Discovery Team 2' },
 ];
 const PL_SECTIONS = ['profile', 'sprints', 'checkins', 'attendance', 'midcycle', 'final'];
