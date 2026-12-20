@@ -249,13 +249,13 @@
       el.innerHTML = `<span class="pill brand">Project Leader</span><span class="small">${esc(state.team.by)}</span><button class="btn sm" data-action="logout">Log out</button>`;
     } else if (state.role === "admin" && state.admin) {
       el.innerHTML = `<span class="pill brand">Consulting Director</span><span class="small">${esc(state.admin.name)}</span><button class="btn sm" data-action="refresh">Refresh</button><button class="btn sm" data-action="logout">Log out</button>`;
-    } else el.innerHTML = state.boot ? `<span class="small muted">${esc(state.boot.settings.cycleName || "")}</span>` : "";
+    } else el.innerHTML = "";
   }
 
   // ---------- landing & login ----------
   function landingView() {
     return `<div class="landing stack">
-      <div class="landing-head"><div class="slot-label">${esc(state.boot.settings.cycleName || "")}</div><h1>Sign in</h1></div>
+      <div class="landing-head"><h1>Sign in</h1></div>
       <div class="grid g2">
         <div class="card role-card" data-action="go-pl-login"><h2>Project Leader</h2><span class="btn primary">Continue</span></div>
         <div class="card role-card" data-action="go-admin-login"><h2>Consulting Director</h2><span class="btn">Continue</span></div>
