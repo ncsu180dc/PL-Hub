@@ -1,10 +1,10 @@
 # 180 Degrees Consulting NC State · Project Leader Dashboard
 
-One place for project leaders (PLs) to track **sprint goals, weekly check-ins, attendance, mid-cycle evaluations, and final presentations**, and for the three Consulting Directors (CDs) to review all of it.
+One place for project leaders (PLs) to track **sprint goals, weekly check-ins, client meetings, attendance, and mid-cycle evaluations**, and for the three Consulting Directors (CDs) to review all of it.
 
 - 10 team slots: **Team 1–8** and **Discovery Team 1–2** (Discovery Consultant Program).
 - **PLs** pick their team slot, enter their name, team name and client, and create a team PIN. After that they log in with their name + PIN and see only their team.
-- **CDs** log in with a shared CD passcode and see every team, cross-team rollups, flags, and CSV exports. CDs can leave notes on check-ins, give feedback, score final presentations, and reset team PINs.
+- **CDs** log in with a shared CD passcode and see every team, cross-team rollups, flags, and CSV exports. CDs can leave notes on check-ins, give feedback, and reset team PINs.
 
 It is a plain static website (HTML/CSS/JS, no build step) hosted on **GitHub Pages**, with data stored in a **Google Sheet** that the CDs own, through a small Google Apps Script.
 
@@ -18,10 +18,10 @@ It is a plain static website (HTML/CSS/JS, no build step) hosted on **GitHub Pag
 | Weekly Check-ins | The CD/PL weekly check-in (Consultants / Client / Deliverables / Blockers), plus 1–5 ratings per consultant on work quality, communication and participation. CDs add a note the PL can see |
 | Attendance | Sessions (team meeting, client meeting, workshop, GBM) with Present / Late / Excused / Absent per member and rates |
 | Mid-Cycle | The Mid-Cycle Consultant Benchmarks (overall, Slack, speaks up, contributes, insights, timely, reliable; two are N/A for DCPs) plus a team pulse |
-| Final Presentation | Date, room, deck link, presenters, dry run, client feedback, PL reflection, and CD rubric scores |
+| Client Meetings | Each client meeting: who from the team attended (feeds Attendance), client attendees, summary, decisions and feedback, action items, next meeting |
 | CD Feedback | Notes and follow-ups from the CDs |
 
-CD views: All teams (cards with flags), Check-ins grid by week, Attendance rollup, Mid-cycle rollup (lowest scores first), Final presentation schedule, and Settings & export.
+CD views: All teams (cards with flags), Check-ins grid by week, Attendance rollup, Mid-cycle rollup (lowest scores first), Client meetings by team, and Settings & export.
 
 ## Setup (about 15 minutes, once)
 
@@ -47,12 +47,12 @@ If the repo is private, GitHub Pages needs a paid plan (or GitHub Education/Team
 
 ### 3. Start a cycle
 
-1. A CD logs in → **Settings & export** → set the cycle name, the **cycle start date** (Monday of week 1, used to number weeks and flag missing check-ins), and the final presentations date.
+1. A CD logs in → **Settings & export** → set the cycle name and the **cycle start date** (Monday of week 1, used to number weeks and flag missing check-ins).
 2. Send PLs the link. Each PL picks their team slot, enters their name, team name and client, and creates a PIN.
 
 ### End of a cycle
 
-**Settings & export** has CSV downloads (check-ins, attendance, mid-cycle, sprint goals, finals) and a full JSON backup. Then, for each team, **Team & Deliverables → CD tools → Erase all team data** to start fresh. In the Sheet, **CD Dashboard → Build readable tabs** also writes spreadsheet-friendly tabs.
+**Settings & export** has CSV downloads (check-ins, attendance, client meetings, mid-cycle, sprint goals) and a full JSON backup. Then, for each team, **Team & Deliverables → CD tools → Erase all team data** to start fresh. In the Sheet, **CD Dashboard → Build readable tabs** also writes spreadsheet-friendly tabs.
 
 ## Demo mode
 

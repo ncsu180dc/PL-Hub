@@ -140,3 +140,5 @@ td.num, th.num { text-align: center; }
 .stat .v .pill, .stat .v .small { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif; }
 .team-card h3 { font-family: var(--serif); font-weight: 500; font-size: 1.15rem; }
 .team-card.unclaimed { background: transparent; box-shadow: none; border-style: dashed; }
+span.mark { display: inline-flex; align-items: center; justify-content: center; cursor: pointer; user-select: none; }
+.mark.on-blank { background: #eef0ec; color: var(--muted); }

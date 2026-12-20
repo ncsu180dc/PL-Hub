@@ -6,7 +6,6 @@
   const STATUS = ["On track", "At risk", "Off track"];
   const GOAL_STATUS = ["Not started", "In progress", "Done", "Blocked"];
   const DELIV_STATUS = ["Not started", "In progress", "In review", "Done"];
-  const FINAL_STATUS = ["Not started", "Drafting", "Rehearsed", "Presented"];
   const SESSION_TYPES = ["Team meeting", "Client meeting", "Workshop", "General body meeting", "Other"];
   const MARKS = ["", "P", "L", "E", "A"];
   const MARK_LABEL = { P: "Present", L: "Late", E: "Excused", A: "Absent" };
@@ -30,13 +29,6 @@
     ["onTrack", "How on track is the team with client deliverables?"],
     ["clientComm", "How easy is it to communicate with the client?"],
     ["teamComm", "How efficiently does the team communicate?"],
-  ];
-  const FINAL_RUBRIC = [
-    ["framing", "Problem framing"],
-    ["analysis", "Analysis & recommendations"],
-    ["visuals", "Slide design"],
-    ["delivery", "Delivery"],
-    ["qa", "Q&A"],
   ];
 
   // ---------- state ----------
@@ -194,9 +186,8 @@
     const att = attendanceStats(sections.attendance || [], people);
     const mc = sections.midcycle || {};
     const mcDone = people.filter((x) => mc.people && mc.people[x.id] && mc.people[x.id].overall).length;
-    const final = sections.final || {};
-    const finalScores = Object.values(final.scores || {});
-    const finalAvg = avg(finalScores.map((s) => avg(FINAL_RUBRIC.map(([k]) => s[k]))).filter((x) => x != null));
+    const clientMeetings = (sections.attendance || []).filter((x) => x.type === "Client meeting").sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+    const lastClient = clientMeetings[0];
     const wk = weeksSoFar();
     const weeksWithCheckin = new Set(checkins.map((c) => String(c.week || weekOf(c.date)))).size;
     const flags = [];
@@ -206,6 +197,7 @@
     if (last && last.status === "Off track") flags.push("Latest check-in: off track");
     if (last && last.status === "At risk") flags.push("Latest check-in: at risk");
     if (last && last.blockers) flags.push("Blocker raised");
+    if (lastClient && (new Date(todayISO()) - new Date(lastClient.date)) / 86400000 > 14) flags.push("No client meeting in 2+ weeks");
     if (blockedGoals) flags.push(`${blockedGoals} blocked sprint goal${blockedGoals > 1 ? "s" : ""}`);
     att.people.forEach((x) => { if (x.rate != null && x.rate < 0.75 && x.total >= 3) flags.push(`${x.name}: ${pct(x.rate)} attendance`); });
     const recent = checkins.slice(0, 3).flatMap((c) => Object.entries(c.ratings || {}).map(([pid, r]) => ({ pid, r })));
@@ -215,7 +207,7 @@
     });
     return {
       p, people, checkins, last, goals: goals.length, goalsDone, deliv: deliv.length, delivDone, att, mcDone,
-      mcSubmitted: !!mc.submittedAt, final, finalAvg, finalScores, wk, weeksWithCheckin, flags,
+      mcSubmitted: !!mc.submittedAt, clientMeetings, lastClient, wk, weeksWithCheckin, flags,
     };
   }
 
@@ -316,7 +308,7 @@
   // ---------- team view ----------
   const TEAM_TABS = [
     ["overview", "Overview"], ["team", "Team & Deliverables"], ["sprints", "Sprint Goals"], ["checkins", "Weekly Check-ins"],
-    ["attendance", "Attendance"], ["midcycle", "Mid-Cycle"], ["final", "Final Presentation"], ["cdnotes", "CD Feedback"],
+    ["attendance", "Attendance"], ["midcycle", "Mid-Cycle"], ["meetings", "Client Meetings"], ["cdnotes", "CD Feedback"],
   ];
 
   function teamView() {
@@ -326,7 +318,7 @@
     const wk = weeksSoFar();
     const body = {
       overview: tabOverview, team: tabTeam, sprints: tabSprints, checkins: tabCheckins,
-      attendance: tabAttendance, midcycle: tabMidcycle, final: tabFinal, cdnotes: tabCdNotes,
+      attendance: tabAttendance, midcycle: tabMidcycle, meetings: tabMeetings, cdnotes: tabCdNotes,
     }[state.tab] || tabOverview;
     return `
       ${c.admin ? `<button class="btn sm" data-action="admin-back">← All teams</button>` : ""}
@@ -355,7 +347,7 @@
     if (h.wk && (!h.last || weekOf(h.last.date) < h.wk)) todo.push(["checkins", `Submit your week ${h.wk} check-in`]);
     if (!h.att.sessions) todo.push(["attendance", "Take attendance"]);
     if (!h.mcSubmitted) todo.push(["midcycle", "Submit mid-cycle evaluations"]);
-    if (!h.final.date) todo.push(["final", "Schedule your final presentation"]);
+    if (!h.lastClient) todo.push(["meetings", "Log your first client meeting"]);
     return `<div class="stack">
       <div class="grid g4">
         ${stat(h.last ? statusPill(h.last.status) : `<span class="pill">None yet</span>`, h.last ? `Latest check-in · ${fmtDate(h.last.date)}` : "Latest check-in")}
@@ -364,7 +356,7 @@
         ${stat(h.deliv ? `${h.delivDone}/${h.deliv}` : "—", "Deliverables done", h.deliv ? h.delivDone / h.deliv : null)}
         ${stat(pct(h.att.rate), `Attendance · ${h.att.sessions} session${h.att.sessions === 1 ? "" : "s"}`, h.att.rate)}
         ${stat(h.people.length ? `${h.mcDone}/${h.people.length}` : "—", `Mid-cycle evals${h.mcSubmitted ? " · submitted" : ""}`, h.people.length ? h.mcDone / h.people.length : null)}
-        ${stat(statusPill(h.final.status || "Not started"), h.final.date ? `Final · ${fmtDate(h.final.date)}` : "Final presentation")}
+        ${stat(h.clientMeetings.length, h.lastClient ? `Client meetings · last ${fmtDate(h.lastClient.date)}` : "Client meetings")}
         ${stat(h.people.length, "Team members")}
       </div>
       <div class="grid g2">
@@ -623,47 +615,56 @@
     </form>`;
   }
 
-  // ----- final presentation -----
-  function tabFinal(c) {
-    const f = sec(c, "final", {});
+  // ----- client meetings (stored as "Client meeting" attendance sessions) -----
+  function meetingForm(c, existing) {
+    const people = roster(c);
+    const e = existing || { date: todayISO(), marks: {} };
     const p = profileOf(c.sections);
-    const people = p.consultants || [];
-    const deliv = p.deliverables || [];
-    const scores = f.scores || {};
-    const myScore = c.admin ? scores[state.admin.name] || {} : null;
-    const finalDate = state.boot.settings.finalDate;
-    return `<div class="stack">
-      <form class="card" data-form="final">
-        <div class="row between"><h3>Final presentation</h3>${statusPill(f.status || "Not started")}</div>
-        <div class="grid g4">
-          <div class="field"><label>Status</label><select name="status">${options(FINAL_STATUS, f.status || "Not started")}</select></div>
-          <div class="field"><label>Date</label><input type="date" name="date" value="${esc(f.date || finalDate || "")}"></div>
-          <div class="field"><label>Time</label><input type="time" name="time" value="${esc(f.time || "")}"></div>
-          <div class="field"><label>Location / link</label><input type="text" name="location" value="${esc(f.location || "")}"></div>
-          <div class="field"><label>Dry-run date</label><input type="date" name="rehearsal" value="${esc(f.rehearsal || "")}"></div>
-          <div class="field"><label>Client attending?</label><select name="clientAttending">${options(["Unknown", "Yes", "No"], f.clientAttending || "Unknown")}</select></div>
-          <div class="field" style="grid-column: span 2"><label>Deck link</label><input type="url" name="deckLink" value="${esc(f.deckLink || "")}" placeholder="https://"></div>
-        </div>
-        <div class="grid g2">
-          <div class="field"><label>Presenters</label>${people.length ? people.map((x) => `<label class="small" style="font-weight:500"><input type="checkbox" name="presenters[]" value="${x.id}" ${(f.presenters || []).includes(x.id) ? "checked" : ""}> ${esc(x.name)}</label>`).join("") : `<span class="muted">—</span>`}</div>
-          <div class="field"><label>Deliverables covered</label>${deliv.length ? deliv.map((d) => `<label class="small" style="font-weight:500"><input type="checkbox" name="covered[]" value="${d.id}" ${(f.covered || []).includes(d.id) ? "checked" : ""}> ${esc(d.title)} ${statusPill(d.status || "Not started")}</label>`).join("") : `<span class="muted">—</span>`}</div>
-        </div>
-        <div class="grid g2">
-          <div class="field"><label>Client feedback</label><textarea name="clientFeedback">${esc(f.clientFeedback || "")}</textarea></div>
-          <div class="field"><label>PL reflection</label><textarea name="reflection" >${esc(f.reflection || "")}</textarea></div>
-        </div>
-        <button class="btn primary" type="submit">Save</button>
-      </form>
-      <div class="card">
-        <h3>CD scores</h3>
-        ${Object.keys(scores).length ? `<div class="table-wrap"><table><thead><tr><th>CD</th>${FINAL_RUBRIC.map(([, l]) => `<th class="num">${l}</th>`).join("")}<th class="num">Avg</th><th>Comments</th></tr></thead><tbody>
-          ${Object.entries(scores).map(([cd, s]) => `<tr><td>${esc(cd)}</td>${FINAL_RUBRIC.map(([k]) => `<td class="num">${s[k] ? esc(s[k]) : "—"}</td>`).join("")}<td class="num">${ratePill(avg(FINAL_RUBRIC.map(([k]) => s[k])))}</td><td>${esc(s.comments || "")}</td></tr>`).join("")}
-        </tbody></table></div>` : `<p class="muted">No CD scores yet.</p>`}
-        ${c.admin ? `<form data-form="final-score" style="margin-top:1rem"><h4>Your score (${esc(state.admin.name)})</h4>
-          ${FINAL_RUBRIC.map(([k, l]) => `<div class="row between" style="margin-bottom:.5rem"><span>${l}</span>${choice(`s.${k}`, myScore[k])}</div>`).join("")}
-          <div class="field"><label>Comments</label><textarea name="s.comments">${esc(myScore.comments || "")}</textarea></div>
-          <button class="btn primary" type="submit">Save my score</button></form>` : ""}
+    return `<form class="card" data-form="meeting" data-id="${esc(e.id || "")}">
+      <div class="row between"><h3>${existing ? "Edit client meeting" : "Log a client meeting"}</h3><button class="btn ghost sm" type="button" data-action="meeting-cancel">Cancel</button></div>
+      <div class="grid g4">
+        <div class="field"><label>Date</label><input type="date" name="date" value="${esc(e.date || todayISO())}" required></div>
+        <div class="field"><label>Format</label><select name="format">${options(["In person", "Virtual", "Phone"], e.format || "Virtual")}</select></div>
+        <div class="field" style="grid-column: span 2"><label>Client attendees</label><input type="text" name="clientAttendees" value="${esc(e.clientAttendees || p.clientContact || "")}"></div>
       </div>
+      ${people.length ? `<h4>Who attended</h4><div class="table-wrap"><table><tbody>
+        ${people.map((x) => { const m = existing ? (e.marks || {})[x.id] || "" : "P"; return `<tr><td><b>${esc(x.name)}</b> <span class="muted small">${esc(x.role)}</span></td>
+          <td><div class="choice">${["P", "L", "E", "A"].map((k) => `<label style="margin:0"><input type="radio" name="mark.${x.id}" value="${k}" ${m === k ? "checked" : ""} style="display:none"><span class="mark ${m === k ? k : ""}" data-action="radio-mark" data-mark="${k}">${k}</span></label>`).join("")}<label style="margin:0"><input type="radio" name="mark.${x.id}" value="" ${!m ? "checked" : ""} style="display:none"><span class="mark ${!m ? "on-blank" : ""}" data-action="radio-mark" data-mark="" title="Not expected">–</span></label></div></td></tr>`; }).join("")}
+      </tbody></table></div><p class="hint">P present · L late · E excused · A absent · – not expected</p>` : ""}
+      <div class="grid g2">
+        <div class="field"><label>Summary</label><textarea name="summary">${esc(e.summary || "")}</textarea></div>
+        <div class="field"><label>Decisions & client feedback</label><textarea name="feedback">${esc(e.feedback || "")}</textarea></div>
+        <div class="field"><label>Action items</label><textarea name="actionItems">${esc(e.actionItems || "")}</textarea></div>
+        <div class="field"><label>Next client meeting</label><input type="date" name="nextMeeting" value="${esc(e.nextMeeting || "")}"></div>
+      </div>
+      <button class="btn primary" type="submit">${existing ? "Save changes" : "Save meeting"}</button>
+    </form>`;
+  }
+
+  function meetingBody(c, m) {
+    const people = roster(c);
+    const att = people.filter((x) => ["P", "L"].includes((m.marks || {})[x.id]));
+    const missed = people.filter((x) => (m.marks || {})[x.id] === "A");
+    return `<div class="row small" style="margin:.3rem 0 .4rem">
+        <span><b>Team:</b> ${att.length ? att.map((x) => esc(x.name) + ((m.marks || {})[x.id] === "L" ? " (late)" : "")).join(", ") : "—"}</span>
+        ${missed.length ? `<span class="flag">Absent: ${missed.map((x) => esc(x.name)).join(", ")}</span>` : ""}
+        ${m.clientAttendees ? `<span><b>Client:</b> ${esc(m.clientAttendees)}</span>` : ""}
+      </div>
+      <dl class="qa">${[["Summary", m.summary], ["Decisions & client feedback", m.feedback], ["Action items", m.actionItems]].filter(([, v]) => v).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
+      ${m.nextMeeting ? `<p class="small muted" style="margin-top:.5rem">Next meeting: ${fmtDate(m.nextMeeting)}</p>` : ""}`;
+  }
+
+  function tabMeetings(c) {
+    const list = sec(c, "attendance", []).filter((x) => x.type === "Client meeting").sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+    const editing = state.ui.meetingEdit;
+    const open = state.ui.meetingNew || editing;
+    return `<div class="stack">
+      ${open ? meetingForm(c, editing ? list.find((x) => x.id === editing) : null) : `<div class="row"><button class="btn primary" data-action="meeting-new">+ Log client meeting</button></div>`}
+      ${list.length ? list.map((m) => `<div class="card">
+        <div class="row between"><div class="row"><h3 style="margin:0">${fmtDate(m.date)}</h3>${m.format ? `<span class="pill">${esc(m.format)}</span>` : ""}</div>
+          <div class="row"><button class="btn sm" data-action="meeting-edit" data-id="${m.id}">Edit</button><button class="btn sm danger" data-action="session-del" data-id="${m.id}">Delete</button></div></div>
+        ${meetingBody(c, m)}
+      </div>`).join("") : `<div class="empty">No client meetings logged yet.</div>`}
     </div>`;
   }
 
@@ -683,12 +684,12 @@
   }
 
   // ---------- admin views ----------
-  const ADMIN_TABS = [["teams", "All teams"], ["checkins", "Check-ins"], ["attendance", "Attendance"], ["midcycle", "Mid-cycle"], ["finals", "Final presentations"], ["settings", "Settings & export"]];
+  const ADMIN_TABS = [["teams", "All teams"], ["checkins", "Check-ins"], ["attendance", "Attendance"], ["midcycle", "Mid-cycle"], ["meetings", "Client meetings"], ["settings", "Settings & export"]];
 
   function adminView() {
     const teams = state.admin.data.teams;
     const H = teams.map((t) => ({ t, h: health(t.id, t.sections) }));
-    const body = { teams: adminTeams, checkins: adminCheckins, attendance: adminAttendance, midcycle: adminMidcycle, finals: adminFinals, settings: adminSettings }[state.adminTab] || adminTeams;
+    const body = { teams: adminTeams, checkins: adminCheckins, attendance: adminAttendance, midcycle: adminMidcycle, meetings: adminMeetings, settings: adminSettings }[state.adminTab] || adminTeams;
     const setUp = teams.filter((t) => t.claimed).length;
     const flagged = H.filter((x) => x.t.claimed && x.h.flags.length).length;
     const wk = weeksSoFar();
@@ -716,7 +717,7 @@
           <span>Deliverables</span><span>${h.deliv ? `${h.delivDone}/${h.deliv}` : "—"}</span>
           <span>Attendance</span><span>${pctPill(h.att.rate)}</span>
           <span>Mid-cycle</span><span>${h.mcSubmitted ? `<span class="pill good">Submitted</span>` : h.people.length ? `${h.mcDone}/${h.people.length}` : "—"}</span>
-          <span>Final</span><span>${statusPill(h.final.status || "Not started")}</span>
+          <span>Last client meeting</span><span>${h.lastClient ? fmtDate(h.lastClient.date) : "—"}</span>
         </div>
         ${h.flags.length ? `<ul class="small" style="margin:.6rem 0 0;padding-left:1.1rem">${h.flags.slice(0, 3).map((f) => `<li class="flag">${esc(f)}</li>`).join("")}${h.flags.length > 3 ? `<li class="muted">+${h.flags.length - 3} more</li>` : ""}</ul>` : ""}
       </div>`}`).join("");
@@ -771,12 +772,17 @@
         </tbody></table></div></div></div>`;
   }
 
-  function adminFinals(H) {
-    const rows = H.slice().sort((a, b) => ((a.h.final.date || "9") + (a.h.final.time || "")).localeCompare((b.h.final.date || "9") + (b.h.final.time || "")));
-    return `<div class="card"><h3>Final presentation schedule</h3><div class="table-wrap"><table><thead><tr><th>Team</th><th>Date</th><th>Time</th><th>Location</th><th>Status</th><th>Dry run</th><th>Deck</th><th class="num">CD avg</th><th class="num">My score</th></tr></thead><tbody>
-      ${rows.map(({ t, h }) => { const f = h.final; const mine = (f.scores || {})[state.admin.name]; return `<tr><td><a href="#" data-action="open-team" data-id="${t.id}" data-tab="final">${esc(teamTitle(t.id, h.p))}</a></td><td>${fmtDate(f.date)}</td><td>${esc(f.time || "—")}</td><td>${esc(f.location || "—")}</td><td>${statusPill(f.status || "Not started")}</td><td>${fmtDate(f.rehearsal)}</td>
-        <td>${f.deckLink && /^https?:\/\//i.test(f.deckLink) ? `<a href="${esc(f.deckLink)}" target="_blank" rel="noopener">Open</a>` : "—"}</td><td class="num">${ratePill(h.finalAvg)} <span class="muted small">${h.finalScores.length ? `(${h.finalScores.length})` : ""}</span></td><td class="num">${mine ? "✓" : `<a href="#" data-action="open-team" data-id="${t.id}" data-tab="final">Score</a>`}</td></tr>`; }).join("")}
-    </tbody></table></div></div>`;
+  function adminMeetings(H) {
+    const feed = H.flatMap(({ t, h }) => h.clientMeetings.map((m) => ({ t, h, m }))).sort((a, b) => (b.m.date || "").localeCompare(a.m.date || "")).slice(0, 40);
+    return `<div class="stack">
+      <div class="card"><h3>By team</h3><div class="table-wrap"><table><thead><tr><th>Team</th><th>Client</th><th class="num">Meetings</th><th>Last meeting</th><th>Next meeting</th></tr></thead><tbody>
+        ${H.filter(({ t }) => t.claimed).map(({ t, h }) => `<tr><td><a href="#" data-action="open-team" data-id="${t.id}" data-tab="meetings">${esc(teamTitle(t.id, h.p))}</a></td><td>${esc(h.p.client || "—")}</td><td class="num">${h.clientMeetings.length}</td>
+          <td>${h.lastClient ? fmtDate(h.lastClient.date) : "—"}</td><td>${h.lastClient && h.lastClient.nextMeeting ? fmtDate(h.lastClient.nextMeeting) : "—"}</td></tr>`).join("")}
+      </tbody></table></div></div>
+      <div class="card"><h3>Latest client meetings</h3>
+        ${feed.length ? feed.map(({ t, h, m }) => `<div class="entry"><div class="row"><b><a href="#" data-action="open-team" data-id="${t.id}" data-tab="meetings">${esc(teamTitle(t.id, h.p))}</a></b><span class="muted">${fmtDate(m.date)}</span>${m.format ? `<span class="pill">${esc(m.format)}</span>` : ""}</div>
+          ${meetingBody({ sections: t.sections }, m)}</div>`).join("") : `<div class="empty">No client meetings logged yet.</div>`}
+      </div></div>`;
   }
 
   function adminSettings() {
@@ -786,14 +792,13 @@
         <div class="grid g3">
           <div class="field"><label>Cycle name</label><input type="text" name="cycleName" value="${esc(s.cycleName || "")}"></div>
           <div class="field"><label>Cycle start (week 1)</label><input type="date" name="cycleStart" value="${esc(s.cycleStart || "")}"></div>
-          <div class="field"><label>Final presentations date</label><input type="date" name="finalDate" value="${esc(s.finalDate || "")}"></div>
         </div>
         <button class="btn primary" type="submit">Save settings</button>
       </form>
       <div class="card"><h3>Export</h3>
         <div class="row"><button class="btn" data-action="export-csv" data-kind="checkins">Check-ins CSV</button><button class="btn" data-action="export-csv" data-kind="attendance">Attendance CSV</button>
         <button class="btn" data-action="export-csv" data-kind="midcycle">Mid-cycle CSV</button><button class="btn" data-action="export-csv" data-kind="sprints">Sprint goals CSV</button>
-        <button class="btn" data-action="export-csv" data-kind="finals">Finals CSV</button><button class="btn" data-action="export-json">Full backup (JSON)</button></div></div>
+        <button class="btn" data-action="export-csv" data-kind="meetings">Client meetings CSV</button><button class="btn" data-action="export-json">Full backup (JSON)</button></div></div>
       <div class="card"><h3>Team access</h3>
         <table><tbody>${state.admin.data.teams.map((t) => `<tr><td>${esc(slotOf(t.id).slot)}</td><td>${esc(teamTitle(t.id, profileOf(t.sections)))}</td><td>${t.claimed ? `<span class="pill good">Set up</span>` : `<span class="pill">Not set up</span>`}</td><td><a href="#" data-action="open-team" data-id="${t.id}" data-tab="team">Manage</a></td></tr>`).join("")}</tbody></table></div>
     </div>`;
@@ -826,9 +831,10 @@
     } else if (kind === "sprints") {
       rows.push(["Team", "Sprint", "Start", "End", "Focus", "Goal", "Owner", "Due", "Status", "Retro"]);
       teams.forEach((t) => (t.sections.sprints || []).forEach((s) => (s.goals || []).forEach((g) => rows.push([nm(t), s.name, s.start, s.end, s.focus, g.text, g.owner, g.due, g.status, s.retro]))));
-    } else if (kind === "finals") {
-      rows.push(["Team", "Status", "Date", "Time", "Location", "Dry run", "Deck", "Client attending", "CD", ...FINAL_RUBRIC.map(([, l]) => l), "CD comments", "Client feedback", "PL reflection"]);
-      teams.forEach((t) => { const f = t.sections.final || {}; const sc = Object.entries(f.scores || {}); (sc.length ? sc : [["", {}]]).forEach(([cd, s]) => rows.push([nm(t), f.status, f.date, f.time, f.location, f.rehearsal, f.deckLink, f.clientAttending, cd, ...FINAL_RUBRIC.map(([k]) => s[k] || ""), s.comments || "", f.clientFeedback, f.reflection])); });
+    } else if (kind === "meetings") {
+      rows.push(["Team", "Client", "Date", "Format", "Client attendees", "Team attended", "Absent", "Summary", "Decisions & feedback", "Action items", "Next meeting"]);
+      teams.forEach((t) => { const ppl = profileOf(t.sections).consultants || []; (t.sections.attendance || []).filter((m) => m.type === "Client meeting").forEach((m) => rows.push([nm(t), profileOf(t.sections).client, m.date, m.format, m.clientAttendees,
+        ppl.filter((x) => ["P", "L"].includes((m.marks || {})[x.id])).map((x) => x.name).join("; "), ppl.filter((x) => (m.marks || {})[x.id] === "A").map((x) => x.name).join("; "), m.summary, m.feedback, m.actionItems, m.nextMeeting])); });
     }
     download(`180dc-${kind}-${todayISO()}.csv`, toCsv(rows));
   }
@@ -886,6 +892,14 @@
       list[idx].goals = (list[idx].goals || []).filter((g) => g.id !== el.dataset.id);
       await save("sprints", list, true);
     },
+    "meeting-new"() { state.ui.meetingNew = true; state.ui.meetingEdit = null; render(); },
+    "meeting-edit"(el) { state.ui.meetingEdit = el.dataset.id; state.ui.meetingNew = false; render(); window.scrollTo(0, 0); },
+    "meeting-cancel"() { state.ui.meetingEdit = null; state.ui.meetingNew = false; render(); },
+    "radio-mark"(el) {
+      const lab = el.closest("label"); const input = lab.querySelector("input"); input.checked = true;
+      lab.parentElement.querySelectorAll(".mark").forEach((m) => { m.className = "mark"; });
+      el.className = "mark " + (el.dataset.mark || "on-blank");
+    },
     "checkin-new"() { state.ui.checkinNew = true; state.ui.checkinEdit = null; render(); },
     "checkin-edit"(el) { state.ui.checkinEdit = el.dataset.id; state.ui.checkinNew = false; render(); window.scrollTo(0, 0); },
     "checkin-cancel"() { state.ui.checkinEdit = null; state.ui.checkinNew = false; render(); },
@@ -926,7 +940,7 @@
       await guard(async () => { await Store.call("adminResetPin", { passcode: state.admin.passcode, teamId: state.adminTeamId }); await loadAdmin(); toast("PIN removed"); render(); });
     },
     async "clear-team"() {
-      if (!confirm("Erase ALL data for this team (check-ins, attendance, evaluations, finals, PIN)? Export a backup first. This cannot be undone.")) return;
+      if (!confirm("Erase ALL data for this team (check-ins, attendance, client meetings, evaluations, PIN)? Export a backup first. This cannot be undone.")) return;
       if (prompt('Type ERASE to confirm') !== "ERASE") return;
       await guard(async () => { await Store.call("adminClearTeam", { passcode: state.admin.passcode, teamId: state.adminTeamId }); await loadAdmin(); toast("Team data erased"); render(); });
     },
@@ -1052,18 +1066,16 @@
       }
       await save("midcycle", mc);
     },
-    async final(f, d) {
-      const cur = clone(sec(ctx(), "final", {}));
-      Object.assign(cur, { status: d.status, date: d.date, time: d.time, location: d.location, rehearsal: d.rehearsal, clientAttending: d.clientAttending, deckLink: d.deckLink, presenters: d.presenters || [], covered: d.covered || [], clientFeedback: d.clientFeedback, reflection: d.reflection });
-      await save("final", cur);
-    },
-    async "final-score"(f, d) {
-      const cur = clone(sec(ctx(), "final", {}));
-      cur.scores = cur.scores || {};
-      const s = { comments: d["s.comments"] || "", at: new Date().toISOString() };
-      FINAL_RUBRIC.forEach(([k]) => { s[k] = d["s." + k] ? +d["s." + k] : ""; });
-      cur.scores[state.admin.name] = s;
-      await save("final", cur);
+    async meeting(f, d) {
+      const list = clone(sec(ctx(), "attendance", []));
+      const marks = {};
+      Object.keys(d).filter((k) => k.startsWith("mark.")).forEach((k) => { if (d[k]) marks[k.slice(5)] = d[k]; });
+      const entry = { date: d.date, type: "Client meeting", title: "", format: d.format, clientAttendees: d.clientAttendees, summary: d.summary, feedback: d.feedback, actionItems: d.actionItems, nextMeeting: d.nextMeeting, marks };
+      const id = f.dataset.id;
+      if (id) { const i = list.findIndex((x) => x.id === id); list[i] = Object.assign({}, list[i], entry); }
+      else list.push(Object.assign({ id: uid() }, entry));
+      state.ui.meetingNew = false; state.ui.meetingEdit = null;
+      await save("attendance", list);
     },
     async "cdnote-add"(f, d) {
       const list = clone(sec(ctx(), "cdNotes", []));
