@@ -142,3 +142,5 @@ td.num, th.num { text-align: center; }
 .team-card.unclaimed { background: transparent; box-shadow: none; border-style: dashed; }
 span.mark { display: inline-flex; align-items: center; justify-content: center; cursor: pointer; user-select: none; }
 .mark.on-blank { background: #eef0ec; color: var(--muted); }
+.toast { opacity: 0; pointer-events: none; transition: transform .2s, opacity .2s; }
+.toast.show { opacity: 1; }
