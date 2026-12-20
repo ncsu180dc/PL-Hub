@@ -144,3 +144,5 @@ span.mark { display: inline-flex; align-items: center; justify-content: center; 
 .mark.on-blank { background: #eef0ec; color: var(--muted); }
 .toast { opacity: 0; pointer-events: none; transition: transform .2s, opacity .2s; }
 .toast.show { opacity: 1; }
+.logo-full { display: block; height: 34px; width: auto; }
+@media (max-width: 620px) { .logo-full { height: 26px; } }
